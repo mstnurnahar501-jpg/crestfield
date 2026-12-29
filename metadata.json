@@ -1,0 +1,6 @@
+{
+  "name": "Crestfield Registrar — Student Registration System",
+  "description": "A standalone single-page Student Registration System built with pure HTML, CSS, vanilla JavaScript, and browser Local Storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

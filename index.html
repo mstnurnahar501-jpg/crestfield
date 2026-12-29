@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Crestfield Registrar — Student Registration System</title>
+    <meta
+      name="description"
+      content="A standalone single-page Student Registration System built with pure HTML, CSS, vanilla JavaScript, and browser Local Storage."
+    />
+    <meta property="og:title" content="Crestfield Registrar — Student Registration System" />
+    <meta
+      property="og:description"
+      content="A standalone single-page Student Registration System built with pure HTML, CSS, vanilla JavaScript, and browser Local Storage."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <!-- Persistent Three-Zone Top Bar -->
+    <header class="topbar" role="banner">
+      <div class="topbar-inner">
+        <a
+          href="#directory"
+          class="brand"
+          data-nav-target="directory"
+          aria-label="Crestfield Registrar home"
+        >Crestfield Registrar</a>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button
+            type="button"
+            class="nav-link is-active"
+            data-nav="directory"
+            aria-current="page"
+          >Directory</button>
+          <button type="button" class="nav-link" data-nav="register">Register</button>
+          <button type="button" class="nav-link" data-nav="summary">Summary</button>
+          <button type="button" class="nav-link" data-nav="backup">Backup</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            id="header-register-btn"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <span>Register Student</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Print-only header -->
+    <div class="print-header" aria-hidden="true">
+      <div class="print-title">Crestfield Registrar — Student Roster</div>
+      <div class="print-meta" id="print-meta"></div>
+    </div>
+
+    <main id="main-content" class="container">
+      <!-- Storage notice banner (only shown if Local Storage is unavailable or full) -->
+      <div id="storage-alert" class="alert alert-error" role="alert" hidden></div>
+
+      <!-- ===================== VIEW: DIRECTORY ===================== -->
+      <section id="view-directory" class="view" aria-labelledby="directory-heading">
+        <div class="page-header">
+          <div>
+            <h1 id="directory-heading" class="page-title">Student Directory</h1>
+            <p class="page-subtitle">
+              Manage enrollment records, course registrations, and academic standing stored locally in this browser.
+            </p>
+          </div>
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="directory-export-csv-btn">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.5v7.5m0 0L5 7m3 3 3-3M2.5 11.5v1.25c0 .69.56 1.25 1.25 1.25h8.5c.69 0 1.25-.56 1.25-1.25V11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="directory-print-btn">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4.5 5.5V2.75h7V5.5M4.5 11.5H3a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 3 5.5h10A1.5 1.5 0 0 1 14.5 7v3a1.5 1.5 0 0 1-1.5 1.5h-1.5M4.5 9.5h7v4h-7v-4Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+              </svg>
+              <span>Print</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline KPI Strip -->
+        <div class="kpi-strip" role="region" aria-label="Enrollment statistics">
+          <div class="kpi-cell">
+            <span class="kpi-label">Total Students</span>
+            <span class="kpi-value tabular-nums" id="kpi-total">0</span>
+            <span class="kpi-note" id="kpi-total-note">No records yet</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Enrolled</span>
+            <span class="kpi-value tabular-nums" id="kpi-enrolled">0</span>
+            <span class="kpi-note" id="kpi-enrolled-note">0% of directory</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Pending Review</span>
+            <span class="kpi-value tabular-nums" id="kpi-pending">0</span>
+            <span class="kpi-note" id="kpi-pending-note">Awaiting confirmation</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Average GPA</span>
+            <span class="kpi-value tabular-nums" id="kpi-gpa">—</span>
+            <span class="kpi-note" id="kpi-gpa-note">4.00 scale</span>
+          </div>
+        </div>
+
+        <!-- Workspace Sheet -->
+        <div class="sheet">
+          <!-- Status Filter Segmented Row -->
+          <div class="toolbar-top">
+            <div class="segmented" role="tablist" aria-label="Filter by enrollment status">
+              <button type="button" class="seg-btn is-active" data-status-filter="all" role="tab" aria-selected="true">
+                All <span class="seg-count tabular-nums" id="count-all">0</span>
+              </button>
+              <button type="button" class="seg-btn" data-status-filter="Enrolled" role="tab" aria-selected="false">
+                Enrolled <span class="seg-count tabular-nums" id="count-enrolled">0</span>
+              </button>
+              <button type="button" class="seg-btn" data-status-filter="Pending" role="tab" aria-selected="false">
+                Pending <span class="seg-count tabular-nums" id="count-pending">0</span>
+              </button>
+              <button type="button" class="seg-btn" data-status-filter="On Leave" role="tab" aria-selected="false">
+                On Leave <span class="seg-count tabular-nums" id="count-onleave">0</span>
+              </button>
+              <button type="button" class="seg-btn" data-status-filter="Withdrawn" role="tab" aria-selected="false">
+                Withdrawn <span class="seg-count tabular-nums" id="count-withdrawn">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Filter Controls -->
+          <div class="toolbar-filters">
+            <div class="search-wrap">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7.2" cy="7.2" r="4.8" stroke="currentColor" stroke-width="1.5" />
+                <path d="m10.8 10.8 2.9 2.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              <label class="sr-only" for="search-input">Search students</label>
+              <input
+                type="search"
+                id="search-input"
+                class="input search-input"
+                placeholder="Search name, ID, email, program, or course..."
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                id="search-clear-btn"
+                class="search-clear"
+                aria-label="Clear search"
+                hidden
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="filter-group">
+              <label class="sr-only" for="filter-program">Filter by program</label>
+              <select id="filter-program" class="select" aria-label="Filter by program">
+                <option value="all">All Programs</option>
+              </select>
+
+              <label class="sr-only" for="filter-year">Filter by academic year</label>
+              <select id="filter-year" class="select" aria-label="Filter by academic year">
+                <option value="all">All Years</option>
+                <option value="Year 1">Year 1</option>
+                <option value="Year 2">Year 2</option>
+                <option value="Year 3">Year 3</option>
+                <option value="Year 4">Year 4</option>
+                <option value="Graduate">Graduate</option>
+              </select>
+
+              <label class="sr-only" for="sort-select">Sort records</label>
+              <select id="sort-select" class="select" aria-label="Sort records">
+                <option value="newest">Sort: Newest</option>
+                <option value="name-asc">Sort: Name (A–Z)</option>
+                <option value="name-desc">Sort: Name (Z–A)</option>
+                <option value="id-asc">Sort: ID (Ascending)</option>
+                <option value="id-desc">Sort: ID (Descending)</option>
+                <option value="gpa-desc">Sort: GPA (High–Low)</option>
+                <option value="gpa-asc">Sort: GPA (Low–High)</option>
+                <option value="year-asc">Sort: Academic Year</option>
+              </select>
+
+              <button type="button" class="btn btn-ghost" id="reset-filters-btn" hidden>
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Bulk Action Bar -->
+          <div id="bulk-bar" class="bulk-bar" role="region" aria-label="Bulk actions" hidden>
+            <div class="bulk-left">
+              <span class="bulk-count tabular-nums" id="bulk-count">0 selected</span>
+              <button type="button" class="link-btn" id="bulk-clear-btn">Clear selection</button>
+            </div>
+            <div class="bulk-right">
+              <label class="sr-only" for="bulk-status-select">Change status for selected</label>
+              <select id="bulk-status-select" class="select select-sm">
+                <option value="">Set status…</option>
+                <option value="Enrolled">Enrolled</option>
+                <option value="Pending">Pending</option>
+                <option value="On Leave">On Leave</option>
+                <option value="Withdrawn">Withdrawn</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="bulk-export-btn">Export selected</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="bulk-delete-btn">Delete selected</button>
+            </div>
+          </div>
+
+          <!-- Data Table -->
+          <div class="table-wrap" id="table-wrap">
+            <table class="data-table" id="student-table">
+              <thead>
+                <tr>
+                  <th class="col-check">
+                    <input
+                      type="checkbox"
+                      id="select-all-checkbox"
+                      aria-label="Select all students on this page"
+                    />
+                  </th>
+                  <th class="col-id">
+                    <button type="button" class="sort-btn" data-sort="id">
+                      <span>Student ID</span>
+                      <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="col-student">
+                    <button type="button" class="sort-btn" data-sort="name">
+                      <span>Student</span>
+                      <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="col-program">
+                    <button type="button" class="sort-btn" data-sort="program">
+                      <span>Program &amp; Year</span>
+                      <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="col-num">
+                    <button type="button" class="sort-btn sort-btn-right" data-sort="credits">
+                      <span>Credits</span>
+                      <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="col-num">
+                    <button type="button" class="sort-btn sort-btn-right" data-sort="gpa">
+                      <span>GPA</span>
+                      <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="col-status">
+                    <button type="button" class="sort-btn" data-sort="status">
+                      <span>Status</span>
+                      <span class="sort-indicator" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th class="col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="student-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Empty State (no records or no filter matches) -->
+          <div id="empty-state" class="empty-state" hidden>
+            <h2 class="empty-title" id="empty-title">No students found</h2>
+            <p class="empty-text" id="empty-text">
+              Register your first student or adjust the active filters.
+            </p>
+            <div class="empty-actions" id="empty-actions"></div>
+          </div>
+
+          <!-- Pagination Bar -->
+          <div class="pagination" id="pagination-bar">
+            <div class="pagination-info tabular-nums" id="pagination-info">Showing 0 of 0</div>
+            <div class="pagination-controls">
+              <label class="rows-label" for="page-size-select">Rows</label>
+              <select id="page-size-select" class="select select-sm">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="prev-page-btn" disabled>Previous</button>
+              <span class="page-indicator tabular-nums" id="page-indicator">1 / 1</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="next-page-btn" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: REGISTER / EDIT ===================== -->
+      <section id="view-register" class="view" aria-labelledby="register-heading" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="register-heading" class="page-title">Register New Student</h1>
+            <p class="page-subtitle" id="register-subtitle">
+              Complete the required fields marked with an asterisk to add a new record to the local directory.
+            </p>
+          </div>
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="form-cancel-top-btn">Back to Directory</button>
+          </div>
+        </div>
+
+        <form id="student-form" class="sheet form-sheet" novalidate>
+          <div id="form-error-summary" class="alert alert-error" role="alert" hidden></div>
+
+          <!-- Section 1: Personal Information -->
+          <fieldset class="form-section">
+            <legend class="form-section-title">01. Personal Information</legend>
+            <p class="form-section-desc">Legal name, date of birth, and primary contact information.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="first-name">First name <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="first-name" name="firstName" class="input" required autocomplete="given-name" maxlength="60" placeholder="e.g. Amara" />
+                <span class="field-error" id="err-firstName" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="last-name">Last name <span class="req" aria-hidden="true">*</span></label>
+                <input type="text" id="last-name" name="lastName" class="input" required autocomplete="family-name" maxlength="60" placeholder="e.g. Okafor" />
+                <span class="field-error" id="err-lastName" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="dob">Date of birth <span class="req" aria-hidden="true">*</span></label>
+                <input type="date" id="dob" name="dob" class="input tabular-nums" required />
+                <span class="field-error" id="err-dob" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="gender">Gender</label>
+                <select id="gender" name="gender" class="select">
+                  <option value="Prefer not to say">Prefer not to say</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Non-binary">Non-binary</option>
+                  <option value="Self-described">Self-described</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="email">Email address <span class="req" aria-hidden="true">*</span></label>
+                <input type="email" id="email" name="email" class="input" required autocomplete="email" maxlength="120" placeholder="student@crestfield.edu" />
+                <span class="field-error" id="err-email" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="phone">Phone number <span class="req" aria-hidden="true">*</span></label>
+                <input type="tel" id="phone" name="phone" class="input tabular-nums" required autocomplete="tel" maxlength="30" placeholder="+1 (555) 234-5678" />
+                <span class="field-error" id="err-phone" role="alert"></span>
+              </div>
+
+              <div class="field field-span-2">
+                <label class="field-label" for="address">Street address</label>
+                <input type="text" id="address" name="address" class="input" autocomplete="street-address" maxlength="150" placeholder="412 Maple Avenue, Apt 3B" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="city">City</label>
+                <input type="text" id="city" name="city" class="input" autocomplete="address-level2" maxlength="80" placeholder="Portland" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="postal-code">Postal code</label>
+                <input type="text" id="postal-code" name="postalCode" class="input tabular-nums" autocomplete="postal-code" maxlength="20" placeholder="97205" />
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Section 2: Academic Details -->
+          <fieldset class="form-section">
+            <legend class="form-section-title">02. Academic Details</legend>
+            <p class="form-section-desc">Program assignment, unique student identifier, term, and current standing.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="student-id">Student ID <span class="req" aria-hidden="true">*</span></label>
+                <div class="input-with-action">
+                  <input type="text" id="student-id" name="id" class="input mono" required maxlength="24" placeholder="STU-2026-001" />
+                  <button type="button" class="btn btn-secondary btn-sm" id="regenerate-id-btn">Generate</button>
+                </div>
+                <span class="field-hint">Auto-assigned unique format STU-YYYY-NNN.</span>
+                <span class="field-error" id="err-id" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="program">Program / Major <span class="req" aria-hidden="true">*</span></label>
+                <select id="program" name="program" class="select" required>
+                  <option value="">Select a program…</option>
+                </select>
+                <span class="field-error" id="err-program" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="academic-year">Academic year <span class="req" aria-hidden="true">*</span></label>
+                <select id="academic-year" name="year" class="select" required>
+                  <option value="Year 1">Year 1</option>
+                  <option value="Year 2">Year 2</option>
+                  <option value="Year 3">Year 3</option>
+                  <option value="Year 4">Year 4</option>
+                  <option value="Graduate">Graduate</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="term">Enrollment term <span class="req" aria-hidden="true">*</span></label>
+                <select id="term" name="term" class="select" required>
+                  <option value="Fall 2026">Fall 2026</option>
+                  <option value="Spring 2027">Spring 2027</option>
+                  <option value="Summer 2027">Summer 2027</option>
+                  <option value="Fall 2025">Fall 2025</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="status">Enrollment status <span class="req" aria-hidden="true">*</span></label>
+                <select id="status" name="status" class="select" required>
+                  <option value="Enrolled">Enrolled</option>
+                  <option value="Pending">Pending</option>
+                  <option value="On Leave">On Leave</option>
+                  <option value="Withdrawn">Withdrawn</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="gpa">Cumulative GPA (0.00–4.00)</label>
+                <input type="number" id="gpa" name="gpa" class="input tabular-nums" min="0" max="4" step="0.01" placeholder="e.g. 3.65" />
+                <span class="field-error" id="err-gpa" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="credits-earned">Credits earned (0–180)</label>
+                <input type="number" id="credits-earned" name="creditsEarned" class="input tabular-nums" min="0" max="180" step="1" placeholder="e.g. 45" />
+                <span class="field-error" id="err-creditsEarned" role="alert"></span>
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="advisor">Academic advisor</label>
+                <input type="text" id="advisor" name="advisor" class="input" maxlength="80" placeholder="e.g. Dr. Hannah Gallagher" />
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Section 3: Course Enrollment -->
+          <fieldset class="form-section">
+            <legend class="form-section-title">03. Course Registration</legend>
+            <p class="form-section-desc">Add courses for the selected term from the catalog or enter a custom course code.</p>
+
+            <div class="course-adder">
+              <div class="field course-catalog-field">
+                <label class="field-label" for="course-catalog-select">Suggested catalog courses</label>
+                <div class="input-with-action">
+                  <select id="course-catalog-select" class="select">
+                    <option value="">Choose a course to add…</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary" id="add-catalog-course-btn">Add Course</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="course-custom-row">
+              <div class="field">
+                <label class="field-label" for="custom-course-code">Custom code</label>
+                <input type="text" id="custom-course-code" class="input mono" maxlength="16" placeholder="CS-310" />
+              </div>
+              <div class="field field-grow">
+                <label class="field-label" for="custom-course-title">Course title</label>
+                <input type="text" id="custom-course-title" class="input" maxlength="80" placeholder="Operating Systems" />
+              </div>
+              <div class="field field-credits">
+                <label class="field-label" for="custom-course-credits">Credits</label>
+                <input type="number" id="custom-course-credits" class="input tabular-nums" min="1" max="6" step="1" value="3" />
+              </div>
+              <div class="field field-btn">
+                <button type="button" class="btn btn-secondary" id="add-custom-course-btn">Add Custom</button>
+              </div>
+            </div>
+            <span class="field-error" id="err-course" role="alert"></span>
+
+            <div class="registered-courses-wrap">
+              <div class="registered-courses-header">
+                <span class="registered-courses-title">Registered Courses</span>
+                <span class="registered-credits tabular-nums" id="form-total-credits">0 term credits</span>
+              </div>
+              <div id="registered-courses-list" class="registered-courses-list"></div>
+            </div>
+          </fieldset>
+
+          <!-- Section 4: Emergency Contact & Notes -->
+          <fieldset class="form-section">
+            <legend class="form-section-title">04. Emergency Contact &amp; Notes</legend>
+            <p class="form-section-desc">Optional contact details and registrar remarks.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label class="field-label" for="emergency-name">Emergency contact name</label>
+                <input type="text" id="emergency-name" name="emergencyName" class="input" maxlength="80" placeholder="e.g. Samuel Okafor" />
+              </div>
+
+              <div class="field">
+                <label class="field-label" for="emergency-phone">Emergency contact phone</label>
+                <input type="tel" id="emergency-phone" name="emergencyPhone" class="input tabular-nums" maxlength="30" placeholder="+1 (555) 987-6543" />
+              </div>
+
+              <div class="field field-span-2">
+                <label class="field-label" for="notes">Registrar notes</label>
+                <textarea id="notes" name="notes" class="textarea" rows="3" maxlength="500" placeholder="Transfer credits, scholarship notes, or accommodation reminders…"></textarea>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="form-footer">
+            <div class="form-footer-left">
+              <span class="dirty-indicator" id="dirty-indicator" hidden>Unsaved changes</span>
+              <button type="button" class="btn btn-ghost" id="form-reset-btn">Reset Form</button>
+            </div>
+            <div class="form-footer-right">
+              <button type="button" class="btn btn-secondary" id="form-cancel-btn">Cancel</button>
+              <button type="button" class="btn btn-secondary" id="form-save-another-btn">Save &amp; Add Another</button>
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">Save Student</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- ===================== VIEW: SUMMARY ===================== -->
+      <section id="view-summary" class="view" aria-labelledby="summary-heading" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="summary-heading" class="page-title">Enrollment Summary</h1>
+            <p class="page-subtitle">
+              Live breakdown of programs, enrollment statuses, academic years, and course registrations.
+            </p>
+          </div>
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="summary-export-csv-btn">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="kpi-strip" id="summary-kpi-strip" role="region" aria-label="Summary highlights">
+          <div class="kpi-cell">
+            <span class="kpi-label">Active Enrollment Rate</span>
+            <span class="kpi-value tabular-nums" id="sum-rate">0%</span>
+            <span class="kpi-note" id="sum-rate-note">0 of 0 students</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Programs Represented</span>
+            <span class="kpi-value tabular-nums" id="sum-programs">0</span>
+            <span class="kpi-note">Unique majors</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Course Seats Filled</span>
+            <span class="kpi-value tabular-nums" id="sum-seats">0</span>
+            <span class="kpi-note" id="sum-seats-note">0 unique courses</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">Senior &amp; Graduate</span>
+            <span class="kpi-value tabular-nums" id="sum-graduating">0</span>
+            <span class="kpi-note">Year 4 and Graduate</span>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="sheet summary-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Program Distribution</h2>
+              <span class="panel-meta">Click a program to filter directory</span>
+            </div>
+            <div id="program-bars" class="bar-list"></div>
+          </div>
+
+          <div class="sheet summary-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Enrollment Status</h2>
+              <span class="panel-meta tabular-nums" id="status-total-label">0 total</span>
+            </div>
+            <div class="stacked-bar" id="status-stacked-bar" role="img" aria-label="Enrollment status proportions"></div>
+            <div id="status-breakdown-list" class="breakdown-list"></div>
+          </div>
+
+          <div class="sheet summary-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Academic Year</h2>
+              <span class="panel-meta">Students per cohort</span>
+            </div>
+            <div id="year-bars" class="bar-list"></div>
+          </div>
+
+          <div class="sheet summary-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Most Enrolled Courses</h2>
+              <span class="panel-meta">By registered headcount</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table compact-table">
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Course Title</th>
+                    <th class="col-num">Credits</th>
+                    <th class="col-num">Students</th>
+                  </tr>
+                </thead>
+                <tbody id="popular-courses-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== VIEW: BACKUP & DATA ===================== -->
+      <section id="view-backup" class="view" aria-labelledby="backup-heading" hidden>
+        <div class="page-header">
+          <div>
+            <h1 id="backup-heading" class="page-title">Local Data &amp; Backup</h1>
+            <p class="page-subtitle">
+              All records live strictly inside this browser’s Local Storage. Export backups before clearing browser data.
+            </p>
+          </div>
+        </div>
+
+        <div class="sheet backup-overview">
+          <div class="backup-stat">
+            <span class="kpi-label">Saved Records</span>
+            <span class="backup-stat-value tabular-nums" id="backup-count">0</span>
+          </div>
+          <div class="backup-stat">
+            <span class="kpi-label">Estimated Storage</span>
+            <span class="backup-stat-value tabular-nums" id="backup-size">0 KB</span>
+          </div>
+          <div class="backup-stat">
+            <span class="kpi-label">Storage Key</span>
+            <span class="backup-stat-value mono backup-key">crestfield_srs_students_v1</span>
+          </div>
+        </div>
+
+        <div class="backup-grid">
+          <div class="sheet backup-panel">
+            <h2 class="panel-title">Export Records</h2>
+            <p class="panel-desc">
+              Download your complete student directory for archival, spreadsheet analysis, or transferring to another browser.
+            </p>
+            <div class="backup-actions">
+              <button type="button" class="btn btn-primary" id="backup-export-json-btn">Download JSON Backup</button>
+              <button type="button" class="btn btn-secondary" id="backup-export-csv-btn">Download CSV Roster</button>
+              <button type="button" class="btn btn-secondary" id="backup-print-btn">Print Roster</button>
+            </div>
+          </div>
+
+          <div class="sheet backup-panel">
+            <h2 class="panel-title">Import JSON Backup</h2>
+            <p class="panel-desc">
+              Restore from a previously exported Crestfield Registrar JSON file. You can merge new records or replace everything.
+            </p>
+            <label class="dropzone" id="import-dropzone" for="import-file-input">
+              <input type="file" id="import-file-input" accept=".json,application/json" class="sr-only" />
+              <span class="dropzone-title">Choose a JSON file or drag it here</span>
+              <span class="dropzone-hint">Records are validated before any data changes.</span>
+            </label>
+            <div id="import-preview" class="import-preview" hidden>
+              <p class="import-preview-text" id="import-preview-text"></p>
+              <div class="import-preview-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="import-merge-btn">Merge (Skip Duplicates)</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="import-replace-btn">Replace Existing Data</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="import-cancel-btn">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet backup-panel maintenance-panel">
+          <div class="maintenance-row">
+            <div>
+              <h2 class="panel-title">Restore Sample Records</h2>
+              <p class="panel-desc">Add the default sample student cohort to explore filtering, sorting, and summary views.</p>
+            </div>
+            <button type="button" class="btn btn-secondary" id="load-samples-btn">Load Sample Data</button>
+          </div>
+          <hr class="hairline" />
+          <div class="maintenance-row">
+            <div>
+              <h2 class="panel-title danger-text">Clear All Local Data</h2>
+              <p class="panel-desc">Permanently delete every student record from Local Storage. Export a backup first if needed.</p>
+            </div>
+            <button type="button" class="btn btn-danger" id="clear-all-btn">Clear All Records</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Quiet Footer -->
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>Crestfield Registrar</span>
+        <span aria-hidden="true">·</span>
+        <span>Data stored locally in this browser</span>
+        <span aria-hidden="true">·</span>
+        <span id="footer-count" class="tabular-nums">0 student records</span>
+      </div>
+    </footer>
+
+    <!-- Student Detail Drawer -->
+    <div id="drawer-backdrop" class="backdrop" hidden></div>
+    <aside
+      id="detail-drawer"
+      class="drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawer-student-name"
+      hidden
+    >
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <div class="monogram" id="drawer-monogram" aria-hidden="true">AO</div>
+          <div>
+            <h2 id="drawer-student-name" class="drawer-name">Student Name</h2>
+            <div class="drawer-meta" id="drawer-meta"></div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="drawer-close-btn" aria-label="Close student details">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-body" id="drawer-body"></div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn btn-danger-outline" id="drawer-delete-btn">Delete</button>
+        <div class="drawer-footer-right">
+          <button type="button" class="btn btn-secondary" id="drawer-print-btn">Print</button>
+          <button type="button" class="btn btn-primary" id="drawer-edit-btn">Edit Record</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Custom Accessible Confirmation Modal -->
+    <div id="modal-backdrop" class="backdrop backdrop-modal" hidden></div>
+    <div
+      id="confirm-modal"
+      class="modal"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-message"
+      hidden
+    >
+      <h2 id="confirm-title" class="modal-title">Confirm Action</h2>
+      <p id="confirm-message" class="modal-message"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok-btn">Confirm</button>
+      </div>
+    </div>
+
+    <!-- Live Toast Region -->
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+  </body>
+</html>
